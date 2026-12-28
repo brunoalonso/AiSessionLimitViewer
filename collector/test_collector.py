@@ -107,6 +107,10 @@ class ConnectTest(unittest.TestCase):
         with mock.patch("builtins.input", reply), redirect_stdout(io.StringIO()):
             return collector.connect("python")
 
+    def disconnect(self):
+        with redirect_stdout(io.StringIO()):
+            return collector.disconnect()
+
     def command(self):
         return json.loads(self.settings.read_text(encoding="utf-8"))["statusLine"]["command"]
 
@@ -139,9 +143,33 @@ class ConnectTest(unittest.TestCase):
         self.assertEqual(self.connect('{"statusLine": {"command": "python D:/old/collector.py"}}'), 0)
         self.assertNotIn("old", self.command())
 
+    def test_disconnect_leaves_the_other_settings(self):
+        before = {"model": "opus", "hooks": {}}
+        self.connect(json.dumps(before))
+        self.assertEqual(self.disconnect(), 0)
+        self.assertEqual(json.loads(self.settings.read_text(encoding="utf-8")), before)
+        self.assertFalse(self.backup.exists())
+
+    def test_disconnect_puts_back_the_previous_status_line(self):
+        before = {"statusLine": {"type": "command", "command": "other", "padding": 1}}
+        self.connect(json.dumps(before), "y")
+        self.assertEqual(self.disconnect(), 0)
+        self.assertEqual(json.loads(self.settings.read_text(encoding="utf-8")), before)
+
+    def test_disconnect_leaves_another_status_line(self):
+        before = '{"statusLine": {"type": "command", "command": "other"}}'
+        self.connect(before, "n")
+        self.assertEqual(self.disconnect(), 0)
+        self.assertEqual(self.settings.read_text(encoding="utf-8"), before)
+
+    def test_disconnect_without_settings(self):
+        self.assertEqual(self.disconnect(), 0)
+        self.assertFalse(self.settings.exists())
+
     def test_leaves_damaged_settings_alone(self):
         for before in ('{"model": ', "[]"):
             self.assertEqual(self.connect(before), 1)
+            self.assertEqual(self.disconnect(), 1)
             self.assertEqual(self.settings.read_text(encoding="utf-8"), before)
 
 

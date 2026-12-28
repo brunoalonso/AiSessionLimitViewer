@@ -53,7 +53,8 @@ is damaged, front ends skip it, and the next reading corrects it.
 
 `collector.py --connect <python command>` makes the collector the status line of Claude Code.
 Both installers use it: `windows/install.cmd` and `install-omarchy.sh`. It never replaces
-another status line without asking, and leaves a damaged settings file alone.
+another status line without asking, and leaves a damaged settings file alone. `--disconnect`
+undoes it, for `uninstall.ps1` and `uninstall-omarchy.sh`.
 
 ## Display
 

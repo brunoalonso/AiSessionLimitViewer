@@ -106,8 +106,12 @@ To update, run it again. Readings and settings stay. In a copy of the repository
 If the widget does not appear, look for errors with
 `qs log -p "$OMARCHY_PATH/shell" --tail 100`.
 
-To remove it, run `omarchy plugin remove brunoalonso.ai-limits-viewer` and delete `statusLine`
-from `~/.claude/settings.json`. Deleting `~/.ai-session-limit-viewer` also deletes the readings.
+To remove it, run this:
+
+    bash <(curl -fsSL https://raw.githubusercontent.com/brunoalonso/AiSessionLimitViewer/main/uninstall-omarchy.sh)
+
+It turns the widget off and deletes it, puts the previous status line of Claude Code back if
+there was one, and asks before deleting the readings.
 
 To see the widget with five weeks of made-up readings, run `python3 samples/simulate.py` in
 a full copy of the repository. The widget reads only `~/.ai-session-limit-viewer/readings.jsonl`,

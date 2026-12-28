@@ -28,9 +28,12 @@ replacing it. It saves the previous settings in the same folder, as
 will stay, and double-click `install.cmd`. Windows may warn that the files are not signed. If
 you move the folder later, run `install.cmd` again.
 
-**Remove:** turn off **Start with Windows** in the tray menu, exit the overlay, delete
-`statusLine` from `~/.claude/settings.json`, and then delete the folder. Deleting
-`~/.ai-session-limit-viewer` also deletes the readings.
+**Remove:** run this in PowerShell:
+
+    irm https://raw.githubusercontent.com/brunoalonso/AiSessionLimitViewer/main/uninstall.ps1 | iex
+
+It closes the overlay, removes it, and puts your previous status line back if you had one. It
+asks before deleting your readings and settings.
 
 ## Install on Omarchy
 
@@ -40,6 +43,10 @@ Needs Omarchy 4 or later. Run this in a terminal on the desktop:
 
 It sets up the collector and the bar widget. Run it again to update. Details are in
 [Omarchy widget](docs/omarchy.md#install).
+
+**Remove:** run this in a terminal on the desktop:
+
+    bash <(curl -fsSL https://raw.githubusercontent.com/brunoalonso/AiSessionLimitViewer/main/uninstall-omarchy.sh)
 
 ## Using the overlay on Windows
 

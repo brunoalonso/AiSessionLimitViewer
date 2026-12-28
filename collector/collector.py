@@ -4,7 +4,8 @@ Reads the status line JSON from stdin, appends new readings to
 ~/.ai-session-limit-viewer/readings.jsonl and prints a one-line summary.
 The file format is described in docs/readings-format.md.
 
-The installers run it with --connect to make it the status line of Claude Code.
+The installers run it with --connect to make it the status line of Claude Code, and the
+uninstallers with --disconnect to undo that.
 """
 
 import json
@@ -112,18 +113,37 @@ def main():
     print(summary(last, now))
 
 
+def settings_files():
+    """Return the settings file of Claude Code and the copy made before changing it."""
+    folder = Path(os.environ.get("CLAUDE_CONFIG_DIR") or Path.home() / ".claude")
+    return folder / "settings.json", folder / "settings.json.before-ai-session-limit-viewer"
+
+
+def read_settings(file):
+    """Return the settings and the command of their status line, or raise ValueError."""
+    text = file.read_text(encoding="utf-8-sig") if file.exists() else ""
+    try:
+        settings = json.loads(text) if text.strip() else {}
+        return settings, (settings.get("statusLine") or {}).get("command")
+    except AttributeError:
+        raise ValueError("not a settings file") from None
+
+
+def write_settings(file, settings):
+    file.parent.mkdir(parents=True, exist_ok=True)
+    file.write_text(json.dumps(settings, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+
+
 def connect(python):
     """Make this file the status line of Claude Code, run with the given Python command.
 
     Returns an exit code: 0 when connected, 3 when the user keeps another status line.
     """
     command = f'{python} "{Path(os.path.abspath(__file__)).as_posix()}"'
-    settings_file = Path(os.environ.get("CLAUDE_CONFIG_DIR") or Path.home() / ".claude") / "settings.json"
-    text = settings_file.read_text(encoding="utf-8-sig") if settings_file.exists() else ""
+    settings_file, backup = settings_files()
     try:
-        settings = json.loads(text) if text.strip() else {}
-        old = (settings.get("statusLine") or {}).get("command")
-    except (ValueError, AttributeError):
+        settings, old = read_settings(settings_file)
+    except ValueError:
         print(f"Error: {settings_file} is not valid, so it was left alone. Fix it and run this again.")
         return 1
 
@@ -141,18 +161,48 @@ def connect(python):
             print("Left it as it was.")
             return 3
 
-    backup = settings_file.with_name("settings.json.before-ai-session-limit-viewer")
-    if text and not backup.exists():
+    if settings and not backup.exists():
         backup.write_bytes(settings_file.read_bytes())
         print(f"Saved the previous settings as {backup}")
     settings["statusLine"] = {"type": "command", "command": command}
-    settings_file.parent.mkdir(parents=True, exist_ok=True)
-    settings_file.write_text(json.dumps(settings, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+    write_settings(settings_file, settings)
     print(f"Connected to Claude Code in {settings_file}")
+    return 0
+
+
+def disconnect():
+    """Undo connect: put back the status line from before, if there was one.
+
+    Returns an exit code: 0 when the collector is no longer the status line.
+    """
+    settings_file, backup = settings_files()
+    try:
+        settings, old = read_settings(settings_file)
+    except ValueError:
+        print(f"Error: {settings_file} is not valid, so it was left alone. Fix it and run this again.")
+        return 1
+
+    if old and "collector.py" in old:
+        try:
+            before, command = read_settings(backup)
+        except ValueError:
+            before, command = {}, None
+        if command and "collector.py" not in command:
+            settings["statusLine"] = before["statusLine"]
+            print(f"Put back the previous status line of Claude Code:\n  {command}")
+        else:
+            del settings["statusLine"]
+            print("Disconnected from Claude Code.")
+        write_settings(settings_file, settings)
+    else:
+        print("Claude Code was not connected.")
+    backup.unlink(missing_ok=True)  # it would be out of date after installing again
     return 0
 
 
 if __name__ == "__main__":
     if sys.argv[1:2] == ["--connect"]:
         sys.exit(connect(sys.argv[2]))
+    if sys.argv[1:2] == ["--disconnect"]:
+        sys.exit(disconnect())
     main()
