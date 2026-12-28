@@ -1,0 +1,22 @@
+{
+  "schemaVersion": 1,
+  "id": "bruno.ai-session-limit-viewer",
+  "name": "AI Session Limit Viewer",
+  "version": "1.0.0",
+  "author": "Bruno",
+  "description": "Session and weekly limits of AI tools, with their history",
+  "kinds": ["bar-widget"],
+  "entryPoints": { "barWidget": "BarWidget.qml" },
+  "barWidget": {
+    "displayName": "AI Session Limit Viewer",
+    "description": "Session and weekly limits of AI tools, with their history",
+    "allowMultiple": false,
+    "defaultSection": "right",
+    "defaults": { "layout": "dots", "percent": false, "range": "2w" },
+    "schema": [
+      { "key": "layout", "type": "string", "label": "Layout: dots, text, stacked, graph, session, week or quiet" },
+      { "key": "percent", "type": "boolean", "label": "Show percentages" },
+      { "key": "range", "type": "string", "label": "History shown in the panel: 24h, 1w, 2w, 3w, 4w or 5w" }
+    ]
+  }
+}
