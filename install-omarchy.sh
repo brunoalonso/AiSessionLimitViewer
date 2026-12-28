@@ -8,7 +8,7 @@
 
 set -euo pipefail
 
-ID=bruno.ai-session-limit-viewer
+ID=brunoalonso.ai-limits-viewer
 SOURCE=https://github.com/brunoalonso/AiSessionLimitViewer/archive/refs/heads/main.tar.gz
 DATA="$HOME/.ai-session-limit-viewer"
 PLUGIN="$HOME/.config/omarchy/plugins/$ID"

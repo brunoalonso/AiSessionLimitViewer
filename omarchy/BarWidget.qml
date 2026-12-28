@@ -10,7 +10,7 @@ import "Model.js" as Model
 // when clicked. The layouts and settings are described in docs/omarchy.md.
 BarWidget {
   id: root
-  moduleName: "bruno.ai-session-limit-viewer"
+  moduleName: "brunoalonso.ai-limits-viewer"
 
   // ---- Settings. "omarchy bar set" stores plain text, also for true and false.
   readonly property string layout: Model.LAYOUTS.includes(setting("layout", "")) ? setting("layout", "") : "dots"

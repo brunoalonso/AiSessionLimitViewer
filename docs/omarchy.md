@@ -46,8 +46,8 @@ On a bar at the left or right side of the screen, the whole widget is turned sid
 They are stored with the widget in Omarchy's `~/.config/omarchy/shell.json` and changed
 with a command:
 
-    omarchy bar set bruno.ai-session-limit-viewer layout stacked
-    omarchy bar set bruno.ai-session-limit-viewer percent true
+    omarchy bar set brunoalonso.ai-limits-viewer layout stacked
+    omarchy bar set brunoalonso.ai-limits-viewer percent true
 
 | Setting | Values | Default |
 |---|---|---|
@@ -96,7 +96,7 @@ It downloads this repository to a temporary folder and does the following:
 2. Makes it the status line of Claude Code, in `~/.claude/settings.json`. If there already
    is a status line, it asks before replacing it. It saves the previous settings next to
    the file, as `settings.json.before-ai-session-limit-viewer`.
-3. Copies the widget to `~/.config/omarchy/plugins/bruno.ai-session-limit-viewer` and turns it on.
+3. Copies the widget to `~/.config/omarchy/plugins/brunoalonso.ai-limits-viewer` and turns it on.
 
 Then send a message in Claude Code in a terminal. The widget fills in after the reply.
 
@@ -106,7 +106,7 @@ To update, run it again. Readings and settings stay. In a copy of the repository
 If the widget does not appear, look for errors with
 `qs log -p "$OMARCHY_PATH/shell" --tail 100`.
 
-To remove it, run `omarchy plugin remove bruno.ai-session-limit-viewer` and delete `statusLine`
+To remove it, run `omarchy plugin remove brunoalonso.ai-limits-viewer` and delete `statusLine`
 from `~/.claude/settings.json`. Deleting `~/.ai-session-limit-viewer` also deletes the readings.
 
 To see the widget with five weeks of made-up readings, run `python3 samples/simulate.py` in

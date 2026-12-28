@@ -40,7 +40,7 @@ Needs Omarchy 4 or later. Run this in a terminal on the desktop:
 It sets up the collector and the bar widget. Run it again to update. Details are in
 [Omarchy widget](docs/omarchy.md#install).
 
-## Using the overlay
+## Using the overlay on Windows
 
 Clicks pass through it, so everything is controlled from its tray icon:
 
@@ -57,6 +57,19 @@ Clicks pass through it, so everything is controlled from its tray icon:
 Readings and settings are saved in `~/.ai-session-limit-viewer`. The font and its size can
 only be changed in `windows.json` there, and `GraphColumns` accepts any width from 30 to 200
 characters. Restart the overlay afterwards.
+
+## Using the widget on Omarchy
+
+Click the widget in the bar to open the panel with both limits and their history. Point at
+it to see the percentages and the time until each reset.
+
+Change the layout, or show percentages in the bar:
+
+    omarchy bar set brunoalonso.ai-limits-viewer layout stacked
+    omarchy bar set brunoalonso.ai-limits-viewer percent true
+
+The layouts are `dots`, `text`, `stacked`, `graph`, `session`, `week` and `quiet`. More in
+[Omarchy widget](docs/omarchy.md).
 
 ## Development
 

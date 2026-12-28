@@ -7,7 +7,7 @@ import "Model.js" as Model
 // Opens under the bar widget and shows both limits in full, with their history.
 Panel {
   id: root
-  moduleName: "bruno.ai-session-limit-viewer"
+  moduleName: "brunoalonso.ai-limits-viewer"
   manageIpc: false
 
   property Item anchorItem: null
