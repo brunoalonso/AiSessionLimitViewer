@@ -40,8 +40,13 @@
     }
     Remove-ItemProperty 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Run' $name -ErrorAction SilentlyContinue
     if (Test-Path $folder) {
-        Remove-Item $folder -Recurse -Force
-        Write-Host "Deleted $folder"
+        # Windows keeps the program locked for a moment after it closes
+        for ($i = 0; $i -lt 50 -and (Test-Path $folder); $i++) {
+            if ($i) { Start-Sleep -Milliseconds 200 }
+            Remove-Item $folder -Recurse -Force -ErrorAction SilentlyContinue
+        }
+        if (Test-Path $folder) { Write-Host "Could not delete $folder because it is in use. Delete it yourself later." }
+        else { Write-Host "Deleted $folder" }
     }
     if ($other) { Write-Host "The overlay ran from another folder, which you can delete: $other" }
 

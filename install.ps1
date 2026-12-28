@@ -16,8 +16,14 @@
         $running = Get-Process AiSessionLimitViewer -ErrorAction SilentlyContinue |
             Where-Object { $_.Path -and (Split-Path $_.Path) -eq $folder }
         if ($running) {
+            $exe = Join-Path $folder 'AiSessionLimitViewer.exe'
             $running | Stop-Process -Force
             $running | Wait-Process -Timeout 10
+            # Windows keeps the program locked for a moment after it closes
+            for ($i = 0; $i -lt 50 -and (Test-Path $exe); $i++) {
+                if ($i) { Start-Sleep -Milliseconds 200 }
+                Remove-Item $exe -ErrorAction SilentlyContinue
+            }
         }
         Expand-Archive $zip $folder -Force
     }
