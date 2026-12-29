@@ -126,4 +126,5 @@ behind your real usage. Do not rely on them for anything important.
 
 ## License
 
-[MIT](LICENSE). Made by [Bruno Alonso](https://brunoalonso.com).
+Released under the [MIT License](LICENSE). Copyright © 2026
+[Bruno Alonso](https://brunoalonso.com).
