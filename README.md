@@ -115,3 +115,15 @@ Errors in the widget are in the log of the Omarchy shell:
 
 What each file does, and how to see the widget with the made-up readings, is in
 [Omarchy widget](docs/omarchy.md).
+
+## Disclaimer
+
+This is an unofficial, personal project. It is not affiliated with or endorsed by Anthropic,
+Omarchy or any other company. All names belong to their owners.
+
+The numbers are only as recent as the last Claude Code reply in a terminal, so they can be
+behind your real usage. Do not rely on them for anything important.
+
+## License
+
+[MIT](LICENSE). Made by [Bruno Alonso](https://brunoalonso.com).
