@@ -6,6 +6,9 @@ AI tools will be added later.
 
 <img src="docs/overlay.png" width="522" alt="The overlay on Windows: meters for the session and the week, and their history">
 
+The white mark on each meter shows how much you would have used by now at a steady pace. If
+the bar is past the mark, you are on track to hit the limit before it resets.
+
 ## Install on Windows
 
 Needs [Python 3](https://www.python.org/downloads/). Run this in PowerShell:
