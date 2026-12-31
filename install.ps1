@@ -35,7 +35,15 @@
     & "$folder\install.cmd"
 
     # Windows hides new tray icons. Show this one, unless it was switched on or off before.
-    Get-ChildItem 'HKCU:\Control Panel\NotifyIconSettings' -ErrorAction SilentlyContinue |
-        Where-Object { $_.GetValue('ExecutablePath') -eq $exe -and $null -eq $_.GetValue('IsPromoted') } |
-        ForEach-Object { Set-ItemProperty $_.PSPath IsPromoted 1 -Type DWord }
+    # On a first install, Windows adds the entry a moment after the overlay starts.
+    $icons = 'HKCU:\Control Panel\NotifyIconSettings'
+    for ($i = 0; $i -lt 50 -and (Test-Path $icons); $i++) {
+        if ($i) { Start-Sleep -Milliseconds 200 }
+        $entries = Get-ChildItem $icons | Where-Object { $_.GetValue('ExecutablePath') -eq $exe }
+        $started = Get-Process AiSessionLimitViewer -ErrorAction SilentlyContinue | Where-Object Path -eq $exe
+        if ($entries -or -not $started) { break }
+    }
+    foreach ($entry in $entries) {
+        if ($null -eq $entry.GetValue('IsPromoted')) { Set-ItemProperty $entry.PSPath IsPromoted 1 -Type DWord }
+    }
 }
