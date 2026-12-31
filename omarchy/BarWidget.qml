@@ -94,13 +94,15 @@ BarWidget {
   readonly property color dim: Util.alpha(foreground, 0.55)
   readonly property color emptyDots: Util.alpha(foreground, 0.28)
 
+  readonly property var graphAxis: Model.timeAxis(34, 4, 1)
+
   readonly property var sessionPicture: {
     const s = { reading: session, colors: theme.session }, w = { reading: week, colors: theme.week }
     switch (layout) {
     case "dots": return meters([s], 22, 3)
     case "session": return meters([s], 30, 3)
     case "stacked": return meters([s, w], 30, 2)
-    case "graph": return shown(Model.history(limits, 34, 4, 1, now, theme.session, theme.week, [], emptyDots))
+    case "graph": return shown(Model.history(limits, graphAxis, 4, now, theme.session, theme.week, [], emptyDots))
     case "quiet": return lamp(session)
     }
     return null

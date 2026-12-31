@@ -7,6 +7,8 @@ namespace AiSessionLimitViewer;
 /// <summary>User preferences, saved in ~/.ai-session-limit-viewer/windows.json.</summary>
 sealed class Settings
 {
+    public const int NarrowWidth = 44, MediumWidth = 64;
+
     static readonly JsonSerializerOptions Options = new()
     {
         WriteIndented = true,
@@ -23,7 +25,7 @@ sealed class Settings
     public int GraphDays { get; set; } = 14;
 
     /// <summary>Width of the graph in characters; the rest of the window follows it.</summary>
-    public int GraphColumns { get; set; } = 44;
+    public int GraphColumns { get; set; } = NarrowWidth;
 
     public string Font { get; set; } = "Cascadia Mono";
     public double FontSize { get; set; } = 12;

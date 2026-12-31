@@ -1,6 +1,6 @@
 # Design
 
-Updated 2026-12-27.
+Updated 2026-12-31.
 
     Claude Code -> collector.py -> readings.jsonl -> front end
 
@@ -68,29 +68,27 @@ For each limit:
   reset, or more than an hour after the last reading.
 - After a reset, the limit shows only its label until the next reading.
 
-### History on a log scale
+### History graph
 
-The front end does the scaling. The **time axis** is logarithmic: recent time gets the
-most room, and the whole range still fits. The percentage axis stays linear.
+The front end does the scaling. The percentage axis is linear. On the time axis, recent time
+gets the most room and the whole range still fits:
 
-    x = 1 - ln(1 + age / start) / ln(1 + 288)        start = range / 288
+- **The last hour is linear:** one minute per dot. Narrow graphs use two, and the small graph
+  in the Omarchy bar four.
+- **Older time** goes on at the same pace and then slows down, close to a logarithmic scale.
+- **Height is the highest usage of a column, never an average.** A column on the left covers
+  hours or days, and peaks would vanish otherwise.
 
-`x` is 0 at the left (the oldest time shown) and 1 at the right (now). Because `start`
-follows the range, the curve has the same shape for 24 hours and for 5 weeks.
+Each column covers a block of time that is fixed on the clock: 1, 2, 4, 8... minutes. Once a
+block is complete, its value never changes; it only moves to the left. Columns measured back
+from now would be simpler, but readings then hop between neighboring columns and the graph
+wobbles.
 
-Distance from the right edge:
+Because the graph ends on a whole block, the range is approximate: 2 weeks can be half a day
+longer.
 
-| Age | 24 hours | 2 weeks | 5 weeks |
-|---|---|---|---|
-| 15 min | 24% | 3% | 1% |
-| 1 h | 45% | 11% | 5% |
-| 5 h | 73% | 29% | 18% |
-| 1 day | 100% | 54% | 39% |
-| 7 days | | 88% | 72% |
-
-Draw grid lines with labels so the scale is clear, and leave out the ones that do not fit.
-A column on the left covers hours or days, so it shows the highest usage in its time
-span; otherwise peaks would vanish.
+Grid lines with labels make the scale clear. The ones that do not fit are left out, least
+useful first.
 
 ### Style
 

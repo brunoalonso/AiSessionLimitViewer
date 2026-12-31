@@ -16,11 +16,12 @@ sealed class TerminalView : FrameworkElement
     const double Padding = 2;
     const int MeterDots = 3; // height of a meter
 
-    const int Hour = 3600, Day = 24 * Hour;
-    const double LogStretch = 288; // larger values give recent time more room
+    const int Minute = 60, Hour = 60 * Minute, Day = 24 * Hour;
 
+    // The most useful ones first; the others are shown where there is room
     static readonly (int Age, string Label)[] AllTicks =
-        [(21 * Day, "3w"), (14 * Day, "2w"), (7 * Day, "1w"), (3 * Day, "3d"), (Day, "1d"), (5 * Hour, "5h"), (Hour, "1h"), (Hour / 4, "15m")];
+        [(Hour, "1h"), (Day, "1d"), (7 * Day, "1w"), (5 * Hour, "5h"), (15 * Minute, "15m"), (3 * Day, "3d"),
+         (14 * Day, "2w"), (30 * Minute, "30m"), (5 * Minute, "5m"), (21 * Day, "3w")];
 
     readonly Settings settings;
     readonly Readings readings;
@@ -29,6 +30,7 @@ sealed class TerminalView : FrameworkElement
     DrawingContext dc = null!;
     double pixels = 1;
     Size cell;
+    TimeAxis axis = null!;
 
     public TerminalView(Settings settings, Readings readings)
     {
@@ -53,6 +55,9 @@ sealed class TerminalView : FrameworkElement
     bool Mirrored => settings.SessionGraph && settings.WeekGraph;
     int GraphRows => Mirrored ? 8 : 5;
 
+    // A narrow graph needs the room for older time
+    int MinutesPerDot => GraphColumns < Settings.MediumWidth ? 2 : 1;
+
     int BarRows => (settings.SessionBar ? 1 : 0) + (settings.WeekBar ? 1 : 0);
     bool ShowLimits => BarRows > 0 || !ShowGraph;
     int LimitsRows => ShowLimits ? BarRows + 2 : 0;
@@ -70,6 +75,7 @@ sealed class TerminalView : FrameworkElement
         pixels = VisualTreeHelper.GetDpi(this).PixelsPerDip;
         var sample = Format("0000000000", Theme.Text);
         cell = new Size(Snap(sample.Width / 10), Snap(sample.Height));
+        axis = new TimeAxis(Dots, MinutesPerDot, Range);
         return new Size(Columns * cell.Width + 2 * Padding, (LimitsRows + HistoryRows) * cell.Height + 2 * Padding);
     }
 
@@ -156,10 +162,17 @@ sealed class TerminalView : FrameworkElement
         if (settings.WeekGraph && !settings.WeekBar && week?.ResetsAt > Now)
             titles.Add(new($"W {week.Used:0}%", Theme.Solid(Theme.Week.At(0.5))));
 
-        // Leave out ticks whose label would touch the first one or stick out at the end
-        var ticks = AllTicks.Where(t => Position(t.Age) > 4.5 && Position(t.Age) < GraphColumns - 2).ToArray();
-        var labels = ticks.Select(t => ((int)(Left + Position(t.Age)) - t.Label.Length / 2, t.Label))
-            .Append((Left, RangeLabel(settings.GraphDays)));
+        var labels = new List<(int Column, string Text)> { (Left, RangeLabel(settings.GraphDays)) };
+        var ticks = new List<int>();
+        foreach (var (age, label) in AllTicks.Where(t => t.Age < Range))
+        {
+            int start = (int)(Left + GraphColumns * (1 - (axis.ColumnAt(age) + 0.5) / Dots)) - label.Length / 2;
+            int end = start + label.Length;
+            if (end >= Right || labels.Any(l => start <= l.Column + l.Text.Length && end >= l.Column))
+                continue;
+            ticks.Add(age);
+            labels.Add((start, label));
+        }
 
         DrawBox(top, HistoryRows, Theme.HistoryBox, titles, status, labels);
 
@@ -174,19 +187,20 @@ sealed class TerminalView : FrameworkElement
             Text(2, middle, settings.SessionGraph ? "S" : "W", Theme.Text);
         }
 
-        DrawDots(first, ticks.Select(t => t.Age));
+        DrawDots(first, ticks);
     }
 
     /// <summary>
     /// Draws the graph as dots, like braille characters. With both limits, the session
-    /// grows up from the middle and the week grows down.
+    /// grows up from the middle and the week grows down. Each column shows its highest usage.
     /// </summary>
     void DrawDots(int top, IEnumerable<int> tickAges)
     {
         var dots = new DotImage(GraphColumns * cell.Width, GraphRows * cell.Height, this);
-        int columns = dots.Width / DotPitch;
+        int columns = Dots;
         int baseline = Mirrored ? dots.Height / 2 : dots.Height;
         int levels = baseline / DotPitch;
+        var blocks = axis.Blocks(Now);
 
         void Dot(int column, int level, bool down, Color color) => dots.Add(
             dots.Width - (columns - column) * DotPitch,
@@ -195,12 +209,10 @@ sealed class TerminalView : FrameworkElement
 
         void Graph(string limit, bool down, Gradient colors)
         {
-            var times = Enumerable.Range(0, columns + 1)
-                .Select(i => Now - (long)AgeAt((double)i / columns * GraphColumns)).ToArray();
-            var peaks = readings.Peaks(limit, times);
+            var peaks = readings.PeaksIn(blocks, limit);
             for (int column = 0; column < columns; column++)
             {
-                if (peaks[column] is not { } used)
+                if (peaks[columns - 1 - column] is not { } used)
                     continue;
                 // One dot for zero, to tell it apart from no data
                 int count = Math.Clamp((int)Math.Round(used / 100 * levels), 1, levels);
@@ -211,7 +223,7 @@ sealed class TerminalView : FrameworkElement
 
         foreach (int age in tickAges)
         {
-            int column = Math.Clamp((int)(Position(age) / GraphColumns * columns), 0, columns - 1);
+            int column = columns - 1 - axis.ColumnAt(age);
             for (int level = 0; level < levels; level++)
             {
                 Dot(column, level, false, Theme.GridDots);
@@ -338,12 +350,10 @@ sealed class TerminalView : FrameworkElement
         Horizontal(x, right - radius + line, lower);
     }
 
-    double LogStart => settings.GraphDays * Day / LogStretch;
+    long Range => (long)settings.GraphDays * Day;
 
-    /// <summary>Graph column for an age in seconds, on a logarithmic time axis.</summary>
-    double Position(double age) => GraphColumns * (1 - Math.Log(1 + age / LogStart) / Math.Log(1 + LogStretch));
-
-    double AgeAt(double column) => LogStart * (Math.Exp((1 - column / GraphColumns) * Math.Log(1 + LogStretch)) - 1);
+    /// <summary>Width of the graph in dots.</summary>
+    int Dots => (int)Math.Round(GraphColumns * cell.Width * pixels) / DotPitch;
 
     static string RangeLabel(int days) =>
         days == 1 ? "24h" : days % 7 == 0 ? $"{days / 7}w" : $"{days}d";

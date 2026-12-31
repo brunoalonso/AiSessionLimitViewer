@@ -40,7 +40,7 @@ sealed class Tray : IDisposable
             Choices("Graph range",
                 [("24 hours", 1), ("1 week", 7), ("2 weeks", 14), ("3 weeks", 21), ("4 weeks", 28), ("5 weeks", 35)],
                 () => settings.GraphDays, value => settings.GraphDays = (int)value),
-            Choices("Width", [("Narrow", 44), ("Medium", 64), ("Wide", 88), ("Extra wide", 120)],
+            Choices("Width", [("Narrow", Settings.NarrowWidth), ("Medium", Settings.MediumWidth), ("Wide", 88), ("Extra wide", 120)],
                 () => settings.GraphColumns, value => settings.GraphColumns = (int)value),
             new ToolStripSeparator(),
             Item("Move", () => overlay.Moving, () => overlay.SetMoving(!overlay.Moving)),

@@ -57,28 +57,38 @@ sealed class Readings(string path)
     public Reading? Latest(string limit) => byLimit[limit].LastOrDefault();
 
     /// <summary>
-    /// The highest usage in each span between two consecutive times, or null where nothing
-    /// is known: before the first reading, after a reset, and after an hour without readings.
+    /// The highest usage in each block of time, or null where nothing is known: before the
+    /// first reading, after a reset, and after an hour without readings.
     /// </summary>
-    public double?[] Peaks(string limit, long[] times)
+    public double?[] PeaksIn((long From, long To)[] blocks, string limit)
     {
-        var peaks = new double?[times.Length - 1];
-        var rest = new Queue<Reading>(byLimit[limit]);
-        Reading? current = null;
-        for (int i = 0; i < peaks.Length; i++)
-        {
-            while (rest.TryPeek(out var next) && next.T <= times[i])
-                current = rest.Dequeue();
-            if (current?.ValidUntil > times[i])
-                peaks[i] = current.Used;
+        var all = byLimit[limit].ToArray();
 
-            while (rest.TryPeek(out var next) && next.T <= times[i + 1])
+        int FirstSince(long time)
+        {
+            int low = 0, high = all.Length;
+            while (low < high)
             {
-                current = rest.Dequeue();
-                peaks[i] = Math.Max(peaks[i] ?? 0, current.Used);
+                int middle = (low + high) / 2;
+                if (all[middle].T < time)
+                    low = middle + 1;
+                else
+                    high = middle;
             }
+            return low;
         }
-        return peaks;
+
+        double? PeakIn((long From, long To) block)
+        {
+            int next = FirstSince(block.From);
+            // The reading before the block still counts at its start
+            double? peak = next > 0 && all[next - 1].ValidUntil > block.From ? all[next - 1].Used : null;
+            for (; next < all.Length && all[next].T < block.To; next++)
+                peak = Math.Max(peak ?? 0, all[next].Used);
+            return peak;
+        }
+
+        return blocks.Select(PeakIn).ToArray();
     }
 
     List<Reading> ReadTail()

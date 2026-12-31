@@ -5,17 +5,18 @@
 //
 // A picture is { columns, rows, dots }, with each dot as [column, row, color].
 
-const HOUR = 3600, DAY = 24 * HOUR
+const MINUTE = 60, HOUR = 60 * MINUTE, DAY = 24 * HOUR
 const GAP_AFTER = HOUR // how long a reading says something about usage
-const LOG_STRETCH = 288 // larger values give recent time more room
 const TAIL = 2 * 1024 * 1024 // several weeks of heavy use
 
 const LAYOUTS = ["dots", "text", "stacked", "graph", "session", "week", "quiet"]
 const RANGES = ["24h", "1w", "2w", "3w", "4w", "5w"]
 
+// Times to mark in the graph. The most useful ones first; the others are shown where there
+// is room.
 const TICKS = [
-  [21 * DAY, "3w"], [14 * DAY, "2w"], [7 * DAY, "1w"], [3 * DAY, "3d"],
-  [DAY, "1d"], [5 * HOUR, "5h"], [HOUR, "1h"], [HOUR / 4, "15m"]
+  [HOUR, "1h"], [DAY, "1d"], [7 * DAY, "1w"], [5 * HOUR, "5h"], [15 * MINUTE, "15m"],
+  [3 * DAY, "3d"], [14 * DAY, "2w"], [30 * MINUTE, "30m"], [5 * MINUTE, "5m"], [21 * DAY, "3w"]
 ]
 
 function days(range) {
@@ -58,34 +59,91 @@ function level(reading, now) {
     : ""
 }
 
-// The highest usage in each span between two consecutive times, or null where nothing is
-// known: before the first reading, after a reset, and after an hour without readings.
-function peaks(readings, times) {
-  const result = []
-  let next = 0, last = null
-  for (let i = 0; i < times.length - 1; i++) {
-    let peak = null
-    while (next < readings.length && readings[next].t <= times[i])
-      last = readings[next++]
-    if (last && Math.min(last.resets_at, last.t + GAP_AFTER) > times[i])
-      peak = last.used
-    while (next < readings.length && readings[next].t <= times[i + 1]) {
-      last = readings[next++]
-      peak = Math.max(peak || 0, last.used)
+// The highest usage in each block of time, or null where nothing is known: before the first
+// reading, after a reset, and after an hour without readings.
+function peaks(readings, blocks) {
+  return blocks.map(([from, to]) => {
+    let low = 0, high = readings.length
+    while (low < high) {
+      const middle = (low + high) >> 1
+      if (readings[middle].t < from)
+        low = middle + 1
+      else
+        high = middle
     }
-    result.push(peak)
+    // The reading before the block still counts at its start
+    const last = readings[low - 1]
+    let peak = last && Math.min(last.resets_at, last.t + GAP_AFTER) > from ? last.used : null
+    for (let i = low; i < readings.length && readings[i].t < to; i++)
+      peak = Math.max(peak || 0, readings[i].used)
+    return peak
+  })
+}
+
+// ---- Time axis
+//
+// Divides a range in days into columns, counted from now. The last hour is linear. Before
+// that columns cover more and more time, close to a logarithmic scale. Every column covers a
+// block of time that is fixed on the clock, so that the graph does not wobble. An axis is
+// { sizes, ages }: the seconds in each column, and where it ends in seconds before now.
+
+function timeAxis(columns, minutesPerColumn, range) {
+  // Slower growth covers less time, so look for the slowest one that covers the range
+  let low = 0.1, high = 1000
+  for (let i = 0; i < 40; i++) {
+    const middle = (low + high) / 2, ages = axisWith(columns, minutesPerColumn, middle).ages
+    if (ages[ages.length - 1] >= range * DAY)
+      low = middle
+    else
+      high = middle
   }
-  return result
+  return axisWith(columns, minutesPerColumn, low)
 }
 
-// ---- Logarithmic time axis, from 0 (oldest) to 1 (now)
-
-function position(age, range) {
-  return 1 - Math.log(1 + age / (range * DAY / LOG_STRETCH)) / Math.log(1 + LOG_STRETCH)
+function axisWith(columns, minutesPerColumn, growth) {
+  const linear = 60 / minutesPerColumn, sizes = [], ages = []
+  let age = 0
+  for (let i = 0; i < columns; i++) {
+    const minutes = i < linear ? minutesPerColumn
+      : minutesPerColumn * Math.exp(Math.min((i - linear + 0.5) / growth, 50))
+    // The nearest of 1, 2, 4... minutes, up to 6 days
+    sizes.push(MINUTE * Math.pow(2, clamp(Math.round(Math.log2(minutes)), 0, 13)))
+    // Where blocks get larger, the first one overlaps the column before it, by half of the
+    // difference on average
+    age += i === 0 ? sizes[i] : (sizes[i] + sizes[i - 1]) / 2
+    ages.push(age)
+  }
+  return { sizes, ages }
 }
 
-function ageAt(position, range) {
-  return range * DAY / LOG_STRETCH * (Math.exp((1 - position) * Math.log(1 + LOG_STRETCH)) - 1)
+// The column that shows a reading of this age in seconds, counted from now.
+function columnAt(axis, age) {
+  const column = axis.ages.findIndex(end => end >= age)
+  return column < 0 ? axis.ages.length - 1 : column
+}
+
+// The time that each column covers as [from, to], newest first, without the end itself.
+function blocks(axis, now) {
+  let to = Math.floor(now) + 1
+  return axis.sizes.map(size => {
+    const end = Math.ceil(to / size) * size
+    to = end - size
+    return [to, end]
+  })
+}
+
+// The times to mark as { age, column, text }, for a graph that is some characters wide and
+// starts with a label of its own.
+function ticks(axis, range, width, firstLabel) {
+  const labels = [{ column: 0, text: firstLabel }]
+  for (const [age, text] of TICKS) {
+    const middle = Math.floor(width * (1 - (columnAt(axis, age) + 0.5) / axis.sizes.length))
+    const column = middle - Math.floor(text.length / 2), end = column + text.length
+    if (age < range * DAY && end < width
+        && !labels.some(l => column <= l.column + l.text.length && end >= l.column))
+      labels.push({ age, column, text })
+  }
+  return labels.slice(1)
 }
 
 // ---- Text
@@ -131,16 +189,15 @@ function meters(items, columns, height, now, emptyColor, paceColor) {
 
 // The session grows up from the middle and the week grows down. Lines mark the ages in
 // tickAges.
-function history(limits, columns, levels, range, now, sessionColors, weekColors, tickAges, tickColor) {
+function history(limits, axis, levels, now, sessionColors, weekColors, tickAges, tickColor) {
   const dots = [], covered = new Set()
-  const times = []
-  for (let i = 0; i <= columns; i++)
-    times.push(now - Math.floor(ageAt(i / columns, range)))
+  const columns = axis.sizes.length, times = blocks(axis, now)
 
   function graph(readings, colors, row) {
-    peaks(readings, times).forEach((used, column) => {
+    peaks(readings, times).forEach((used, index) => {
       if (used === null)
         return
+      const column = columns - 1 - index
       // One dot for zero, to tell it apart from no data
       const count = clamp(Math.round(used / 100 * levels), 1, levels)
       for (let i = 0; i < count; i++) {
@@ -153,7 +210,7 @@ function history(limits, columns, levels, range, now, sessionColors, weekColors,
   graph(limits.week, weekColors, i => levels + i)
 
   for (const age of tickAges) {
-    const column = clamp(Math.floor(position(age, range) * columns), 0, columns - 1)
+    const column = columns - 1 - columnAt(axis, age)
     for (let row = 0; row < 2 * levels; row++)
       if (!covered.has(row * columns + column))
         dots.push([column, row, tickColor])

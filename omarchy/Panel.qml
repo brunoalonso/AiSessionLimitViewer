@@ -158,19 +158,17 @@ Panel {
         id: history
 
         readonly property int range: Model.days(content.host.range)
-        // Leave out labels that would touch the first one or stick out at the end
-        readonly property var ticks: Model.TICKS.filter(([age]) => {
-          const column = Model.position(age, range) * 50
-          return column > 4.5 && column < 48
-        })
+        readonly property var axis: Model.timeAxis(
+          Math.floor(50 * cells.cellWidth * graph.ratio / graph.pitch), 2, range)
+        readonly property var ticks: Model.ticks(axis, range, 50, content.host.range)
 
         y: limits.height
         grid: cells
         rows: 10
         title: "History"
         rightColumns: Model.RANGES.join(" ").length
-        labels: [[cells.left, content.host.range]].concat(ticks.map(([age, text]) =>
-          [Math.floor(cells.left + Model.position(age, range) * 50) - Math.floor(text.length / 2), text]))
+        labels: [[cells.left, content.host.range]].concat(ticks.map(tick =>
+          [cells.left + tick.column, tick.text]))
 
         Repeater {
           model: Model.RANGES
@@ -210,12 +208,13 @@ Panel {
           text: "W"
         }
         Dots {
+          id: graph
           x: cells.x(cells.left)
           y: cells.y(1) + cells.snap((8 * cells.cellHeight - height) / 2)
           spacing: cells.dotSpacing
-          picture: Model.history(content.host.limits, Math.floor(50 * cells.cellWidth * ratio / pitch),
-            Math.floor(4 * cells.cellHeight * ratio / pitch), history.range, content.host.now,
-            content.theme.session, content.theme.week, history.ticks.map(([age]) => age), content.theme.muted)
+          picture: Model.history(content.host.limits, history.axis,
+            Math.floor(4 * cells.cellHeight * ratio / pitch), content.host.now,
+            content.theme.session, content.theme.week, history.ticks.map(tick => tick.age), content.theme.muted)
         }
       }
     }
