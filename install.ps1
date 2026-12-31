@@ -6,6 +6,7 @@
     $ErrorActionPreference = 'Stop'
     $ProgressPreference = 'SilentlyContinue' # showing it slows the download down a lot
     $folder = Join-Path $env:LOCALAPPDATA 'AiSessionLimitViewer'
+    $exe = Join-Path $folder 'AiSessionLimitViewer.exe'
     $zip = Join-Path $env:TEMP "AiSessionLimitViewer-$PID.zip"
 
     Write-Host 'Downloading AiSessionLimitViewer...'
@@ -16,7 +17,6 @@
         $running = Get-Process AiSessionLimitViewer -ErrorAction SilentlyContinue |
             Where-Object { $_.Path -and (Split-Path $_.Path) -eq $folder }
         if ($running) {
-            $exe = Join-Path $folder 'AiSessionLimitViewer.exe'
             $running | Stop-Process -Force
             $running | Wait-Process -Timeout 10
             # Windows keeps the program locked for a moment after it closes
@@ -33,4 +33,9 @@
     Write-Host "Installed in $folder"
 
     & "$folder\install.cmd"
+
+    # Windows hides new tray icons. Show this one, unless it was switched on or off before.
+    Get-ChildItem 'HKCU:\Control Panel\NotifyIconSettings' -ErrorAction SilentlyContinue |
+        Where-Object { $_.GetValue('ExecutablePath') -eq $exe -and $null -eq $_.GetValue('IsPromoted') } |
+        ForEach-Object { Set-ItemProperty $_.PSPath IsPromoted 1 -Type DWord }
 }
